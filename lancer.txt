@@ -28,5 +28,14 @@ Pour activer et lancer le Microservice de Machine Learning (FastAPI & Modèle IA
    pip install -r requirements.txt
 4. (Optionnel) Pour réentraîner le modèle sur les dernières données :
    python train.py --artifacts-dir artifacts/latest
+4b. Entraîne le modèle de sentiment des avis (Points de fraîcheur) — obligatoire la 1re fois :
+   python train_sentiment.py --artifacts-dir artifacts/latest
 5. Lance le serveur de prédiction FastAPI sur le port 8001 :
    uvicorn app.main:app --port 8001 --reload
+
+---
+Analyse de sentiment des avis (module Avis points) :
+Chaque avis publié ou modifié est analysé automatiquement (positif / neutre / négatif)
+si le service ML tourne. Pour analyser les avis existants ou ceux publiés quand le service était arrêté :
+php artisan avis:analyser-sentiment          (avis non analysés)
+php artisan avis:analyser-sentiment --all    (tout ré-analyser)

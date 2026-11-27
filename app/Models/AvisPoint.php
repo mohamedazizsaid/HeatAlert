@@ -18,9 +18,25 @@ class AvisPoint extends Model
     ];
 
     protected $casts = [
-        'note'      => 'integer',
-        'date_avis' => 'date',
+        'note'                 => 'integer',
+        'date_avis'            => 'date',
+        'sentiment_confiance'  => 'float',
+        'sentiment_incoherent' => 'boolean',
+        'sentiment_analyse_le' => 'datetime',
     ];
+
+    /**
+     * Libellé, couleur et icône du sentiment détecté par le modèle ML.
+     */
+    public function sentimentBadge(): ?array
+    {
+        return match ($this->sentiment) {
+            'positif' => ['label' => 'Positif', 'color' => '#16a34a', 'bg' => '#dcfce7', 'icon' => 'fa-face-smile'],
+            'neutre'  => ['label' => 'Neutre',  'color' => '#64748b', 'bg' => '#f1f5f9', 'icon' => 'fa-face-meh'],
+            'negatif' => ['label' => 'Négatif', 'color' => '#dc2626', 'bg' => '#fee2e2', 'icon' => 'fa-face-frown'],
+            default   => null,
+        };
+    }
 
     public function user(): BelongsTo
     {

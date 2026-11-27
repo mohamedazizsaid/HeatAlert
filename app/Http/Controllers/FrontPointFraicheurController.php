@@ -49,7 +49,9 @@ class FrontPointFraicheurController extends Controller
             $monAvis = $this->avisService->getUserAvis(auth()->id(), $point->id);
         }
 
-        return view('front.points_fraicheur.show', compact('point', 'avis', 'monAvis'));
+        $sentimentStats = $this->avisService->sentimentStats($point->id);
+
+        return view('front.points_fraicheur.show', compact('point', 'avis', 'monAvis', 'sentimentStats'));
     }
 
     /**

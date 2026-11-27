@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             CoupureSeeder::class,
             PointFraicheurSeeder::class,
             EquipementSensibleSeeder::class,
+            AvisPointDemoSeeder::class,
         ]);
     }
 }

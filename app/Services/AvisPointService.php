@@ -11,6 +11,10 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
  */
 class AvisPointService
 {
+    public function __construct(private AvisSentimentService $sentimentService)
+    {
+    }
+
     /**
      * Retourne les avis paginés (pour l'admin ou pour un point donné).
      */
@@ -24,6 +28,16 @@ class AvisPointService
 
         if (!empty($filters['note'])) {
             $query->where('note', $filters['note']);
+        }
+
+        if (!empty($filters['sentiment'])) {
+            if ($filters['sentiment'] === 'incoherent') {
+                $query->where('sentiment_incoherent', true);
+            } elseif ($filters['sentiment'] === 'non_analyse') {
+                $query->whereNull('sentiment')->whereNotNull('commentaire')->where('commentaire', '!=', '');
+            } else {
+                $query->where('sentiment', $filters['sentiment']);
+            }
         }
 
         if (!empty($filters['search'])) {
@@ -49,7 +63,10 @@ class AvisPointService
      */
     public function create(array $data): AvisPoint
     {
-        return AvisPoint::create($data);
+        $avis = AvisPoint::create($data);
+        $this->sentimentService->analyze($avis);
+
+        return $avis;
     }
 
     /**
@@ -57,7 +74,39 @@ class AvisPointService
      */
     public function update(AvisPoint $avis, array $data): bool
     {
-        return $avis->update($data);
+        $avis->fill($data);
+        $mustReanalyze = $avis->isDirty(['commentaire', 'note']);
+        $saved = $avis->save();
+
+        if ($saved && $mustReanalyze) {
+            $this->sentimentService->analyze($avis);
+        }
+
+        return $saved;
+    }
+
+    /**
+     * Répartition des sentiments détectés par le modèle ML.
+     */
+    public function sentimentStats(?int $pointId = null): array
+    {
+        $query = AvisPoint::query()->when($pointId, fn ($q) => $q->where('point_fraicheur_id', $pointId));
+
+        $counts = (clone $query)->whereNotNull('sentiment')
+            ->selectRaw('sentiment, COUNT(*) as total')
+            ->groupBy('sentiment')
+            ->pluck('total', 'sentiment');
+
+        $analyzed = (int) $counts->sum();
+
+        return [
+            'positif'     => (int) ($counts['positif'] ?? 0),
+            'neutre'      => (int) ($counts['neutre'] ?? 0),
+            'negatif'     => (int) ($counts['negatif'] ?? 0),
+            'analyses'    => $analyzed,
+            'incoherents' => (clone $query)->where('sentiment_incoherent', true)->count(),
+            'pct_positif' => $analyzed ? (int) round(($counts['positif'] ?? 0) * 100 / $analyzed) : null,
+        ];
     }
 
     /**

@@ -19,6 +19,11 @@ from app.equipment_risk import (
     default_equipment_model_path,
     load_equipment_model_bundle,
 )
+from app.sentiment import (
+    create_sentiment_router,
+    default_sentiment_model_path,
+    load_sentiment_model_bundle,
+)
 
 # ══════════════════════════════════════════════════════════════
 # MODÈLE 1 : PRÉDICTION DES COUPURES ÉLECTRIQUES (STEG)
@@ -288,11 +293,14 @@ def create_app(
     model: Any | None = None,
     fire_model_path: Path | None = None,
     equipment_model: Any | None = None,
+    sentiment_model: Any | None = None,
 ) -> FastAPI:
     resolved_path = model_path or default_model_path()
     resolved_fire_path = fire_model_path or default_fire_model_path()
     equipment_router = create_equipment_router()
     resolved_equipment_path = default_equipment_model_path()
+    sentiment_router = create_sentiment_router()
+    resolved_sentiment_path = default_sentiment_model_path()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -324,6 +332,19 @@ def create_app(
         app.state.equipment_metadata = equipment_metadata
         app.state.equipment_model_error = equipment_error
 
+        # 4. Modèle Sentiment des avis (points de fraîcheur)
+        if sentiment_model is not None:
+            app.state.sentiment_model = sentiment_model
+            app.state.sentiment_metadata = {"model_version": "test-injected-sentiment-model"}
+            app.state.sentiment_model_error = None
+        else:
+            loaded_sentiment, sentiment_metadata, sentiment_error = load_sentiment_model_bundle(
+                resolved_sentiment_path
+            )
+            app.state.sentiment_model = loaded_sentiment
+            app.state.sentiment_metadata = sentiment_metadata
+            app.state.sentiment_model_error = sentiment_error
+
         yield
 
     app = FastAPI(
@@ -333,13 +354,14 @@ def create_app(
         lifespan=lifespan,
     )
     app.include_router(equipment_router)
+    app.include_router(sentiment_router)
 
     @app.get("/")
     def root() -> dict[str, str]:
         return {
             "service": "HeatAlert ML API",
             "version": "2.1.0",
-            "endpoints": ["/predict", "/predict/feu", "/predict/equipements", "/health", "/docs"],
+            "endpoints": ["/predict", "/predict/feu", "/predict/equipements", "/predict/sentiment", "/health", "/docs"],
         }
 
     @app.get("/health")
@@ -354,6 +376,9 @@ def create_app(
             "equipment_model_loaded": getattr(request.app.state, "equipment_model", None) is not None,
             "equipment_model_error": getattr(request.app.state, "equipment_model_error", None),
             "equipment_model_type": "Random Forest Classifier",
+            "sentiment_model_loaded": getattr(request.app.state, "sentiment_model", None) is not None,
+            "sentiment_model_error": getattr(request.app.state, "sentiment_model_error", None),
+            "sentiment_model_type": "TF-IDF + Logistic Regression",
         }
 
     # ══════════════════════════════════════════════════════════

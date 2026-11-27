@@ -268,6 +268,27 @@
               @endif
             </div>
             <div class="card-body p-4 pt-2" style="max-height:600px;overflow-y:auto;">
+              @if($sentimentStats['analyses'] > 0)
+                @php $tot = max(1, $sentimentStats['analyses']); @endphp
+                <div class="mb-3 p-3 rounded-3" style="background:#faf5ff;border:1px solid #ede9fe;">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-semibold" style="font-size:.85rem;color:#5b21b6;">
+                      <i class="fa-solid fa-brain me-1"></i>Ressenti des citoyens (analyse IA)
+                    </span>
+                    <span class="fw-bold" style="font-size:.85rem;color:#16a34a;">{{ $sentimentStats['pct_positif'] }} % positif</span>
+                  </div>
+                  <div class="d-flex rounded-pill overflow-hidden" style="height:8px;background:#e2e8f0;">
+                    <div style="width:{{ $sentimentStats['positif'] * 100 / $tot }}%;background:#16a34a;"></div>
+                    <div style="width:{{ $sentimentStats['neutre'] * 100 / $tot }}%;background:#94a3b8;"></div>
+                    <div style="width:{{ $sentimentStats['negatif'] * 100 / $tot }}%;background:#dc2626;"></div>
+                  </div>
+                  <div class="d-flex gap-3 mt-2 text-muted" style="font-size:.72rem;">
+                    <span><i class="fa-solid fa-face-smile" style="color:#16a34a;"></i> {{ $sentimentStats['positif'] }} positif(s)</span>
+                    <span><i class="fa-solid fa-face-meh" style="color:#94a3b8;"></i> {{ $sentimentStats['neutre'] }} neutre(s)</span>
+                    <span><i class="fa-solid fa-face-frown" style="color:#dc2626;"></i> {{ $sentimentStats['negatif'] }} négatif(s)</span>
+                  </div>
+                </div>
+              @endif
               @forelse($avis as $av)
                 <div class="pf-avis-item p-3 mb-3 rounded-3" style="background:#f8fafc;border-left:3px solid {{ $color }};">
                   <div class="d-flex justify-content-between align-items-start mb-2">
@@ -282,10 +303,20 @@
                         <div class="text-muted" style="font-size:.75rem;">{{ $av->date_avis?->format('d/m/Y') ?? '' }}</div>
                       </div>
                     </div>
-                    <span style="color:#f59e0b;font-size:.9rem;">
-                      @for($s = 1; $s <= 5; $s++)<i
-                      class="fa-{{ $s <= $av->note ? 'solid' : 'regular' }} fa-star"></i>@endfor
-                    </span>
+                    <div class="text-end">
+                      <span style="color:#f59e0b;font-size:.9rem;">
+                        @for($s = 1; $s <= 5; $s++)<i
+                        class="fa-{{ $s <= $av->note ? 'solid' : 'regular' }} fa-star"></i>@endfor
+                      </span>
+                      @if($badge = $av->sentimentBadge())
+                        <div class="mt-1">
+                          <span class="badge rounded-pill" style="background:{{ $badge['bg'] }};color:{{ $badge['color'] }};font-size:.7rem;font-weight:600;"
+                            title="Sentiment détecté par l'IA (confiance {{ round($av->sentiment_confiance * 100) }} %)">
+                            <i class="fa-solid {{ $badge['icon'] }} me-1"></i>{{ $badge['label'] }}
+                          </span>
+                        </div>
+                      @endif
+                    </div>
                   </div>
                   @if($av->commentaire)
                     <p class="mb-0 text-muted" style="font-size:.88rem;line-height:1.5;">{{ $av->commentaire }}</p>

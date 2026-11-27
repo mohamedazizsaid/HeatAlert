@@ -14,6 +14,24 @@
   </div>
 </div>
 
+{{-- ── ANALYSE DE SENTIMENT IA (modèle ML ml-service) ── --}}
+<div class="m-card mb-4 p-3" style="border-radius:14px;background:#ffffff;box-shadow:0 2px 10px rgba(0,0,0,0.03);">
+  <div class="d-flex flex-wrap align-items-center gap-3">
+    <div class="fw-semibold" style="font-size:.9rem;">
+      <i class="fa-solid fa-brain me-1" style="color:#7c3aed;"></i>Sentiment détecté par l'IA
+      <small class="text-muted fw-normal d-block" style="font-size:.75rem;">{{ $sentimentStats['analyses'] }} avis analysé(s)</small>
+    </div>
+    <span class="badge rounded-pill px-3 py-2" style="background:#dcfce7;color:#16a34a;font-size:.8rem;"><i class="fa-solid fa-face-smile me-1"></i>{{ $sentimentStats['positif'] }} positif(s)</span>
+    <span class="badge rounded-pill px-3 py-2" style="background:#f1f5f9;color:#64748b;font-size:.8rem;"><i class="fa-solid fa-face-meh me-1"></i>{{ $sentimentStats['neutre'] }} neutre(s)</span>
+    <span class="badge rounded-pill px-3 py-2" style="background:#fee2e2;color:#dc2626;font-size:.8rem;"><i class="fa-solid fa-face-frown me-1"></i>{{ $sentimentStats['negatif'] }} négatif(s)</span>
+    @if($sentimentStats['incoherents'] > 0)
+      <span class="badge rounded-pill px-3 py-2" style="background:#fef3c7;color:#b45309;font-size:.8rem;" title="La note contredit le texte du commentaire">
+        <i class="fa-solid fa-triangle-exclamation me-1"></i>{{ $sentimentStats['incoherents'] }} incohérent(s) note / texte
+      </span>
+    @endif
+  </div>
+</div>
+
 {{-- ── BARRE DE RECHERCHE AVANCÉE DYNAMIQUE EN 1 CLIC ── --}}
 <div class="m-card mb-4 p-3" style="border-radius:14px;background:#ffffff;box-shadow:0 2px 10px rgba(0,0,0,0.03);">
   <form action="{{ route('admin.avis_points.index') }}" method="GET" id="avis-search-form">
@@ -58,7 +76,7 @@
 
       {{-- Bouton reset --}}
       <div class="col-lg-2 col-md-4 d-flex justify-content-lg-end">
-        @if(request()->anyFilled(['search', 'note', 'point_fraicheur_id']))
+        @if(request()->anyFilled(['search', 'note', 'point_fraicheur_id', 'sentiment']))
           <a href="{{ route('admin.avis_points.index') }}" class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1 w-100 justify-content-center" style="border-radius:10px;height:38px;">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
             Réinitialiser
@@ -69,6 +87,7 @@
 
     {{-- Champ caché pour filtre note en 1 clic --}}
     <input type="hidden" name="note" id="avis-note-hidden" value="{{ request('note') }}">
+    <input type="hidden" name="sentiment" id="avis-sentiment-hidden" value="{{ request('sentiment') }}">
 
     {{-- ── FILTRES RAPIDES PAR ÉTOILES EN 1 CLIC ── --}}
     <div class="d-flex flex-wrap align-items-center gap-2 pt-2 border-top" style="border-color:#f1f5f9 !important;">
@@ -92,6 +111,11 @@
         <span style="color:#f59e0b;">★</span> 1 étoile
       </button>
 
+      <span class="text-muted small fw-semibold ms-md-3 me-1"><i class="fa-solid fa-brain me-1" style="color:#7c3aed;"></i>Sentiment IA :</span>
+      @foreach(['' => 'Tous', 'positif' => 'Positifs', 'neutre' => 'Neutres', 'negatif' => 'Négatifs', 'incoherent' => 'Incohérents'] as $val => $lbl)
+        <button type="button" class="btn btn-sm {{ (string) request('sentiment') === $val ? 'btn-dark' : 'btn-light border text-dark' }}" onclick="selectSentimentFilter('{{ $val }}')">{{ $lbl }}</button>
+      @endforeach
+
       <div class="ms-auto small text-muted d-none d-md-block" id="avis-results-counter">
         {{ $avis->total() }} avis affiché(s)
       </div>
@@ -108,6 +132,7 @@
           <th>Citoyen</th>
           <th style="text-align:center;">Note</th>
           <th>Commentaire</th>
+          <th style="text-align:center;">Sentiment IA</th>
           <th style="text-align:center;">Date</th>
           <th style="text-align:center;">Actions</th>
         </tr>
@@ -135,6 +160,24 @@
           <td>
             <span class="avis-comment-text">{{ $av->commentaire ? Str::limit($av->commentaire, 80) : '<em class="text-muted">Aucun commentaire</em>' }}</span>
           </td>
+          <td style="text-align:center;">
+            @if($badge = $av->sentimentBadge())
+              <span class="badge rounded-pill" style="background:{{ $badge['bg'] }};color:{{ $badge['color'] }};font-size:.75rem;"
+                    title="Confiance du modèle : {{ round($av->sentiment_confiance * 100) }} %">
+                <i class="fa-solid {{ $badge['icon'] }} me-1"></i>{{ $badge['label'] }}
+              </span>
+              <div class="text-muted" style="font-size:.7rem;">{{ round($av->sentiment_confiance * 100) }} %</div>
+              @if($av->sentiment_incoherent)
+                <div class="mt-1" style="font-size:.7rem;color:#b45309;" title="{{ $av->sentiment_incoherence_raison }}">
+                  <i class="fa-solid fa-triangle-exclamation"></i> Incohérent
+                </div>
+              @endif
+            @elseif(filled($av->commentaire))
+              <span class="text-muted" style="font-size:.75rem;" title="Service ML indisponible lors de la publication — lancer php artisan avis:analyser-sentiment">Non analysé</span>
+            @else
+              <span class="text-muted">—</span>
+            @endif
+          </td>
           <td style="text-align:center;font-size:.82rem;">{{ $av->date_avis?->format('d/m/Y') ?? '—' }}</td>
           <td style="text-align:center;">
             {{-- Bouton Modifier l'avis (Modération) --}}
@@ -156,7 +199,7 @@
         </tr>
         @empty
         <tr id="avis-no-records">
-          <td colspan="6" class="text-center py-4 text-muted">
+          <td colspan="7" class="text-center py-4 text-muted">
             <i class="fa-solid fa-comment-slash fa-2x mb-2 d-block text-secondary"></i>Aucun avis trouvé.
           </td>
         </tr>
@@ -277,6 +320,11 @@ function selectNoteFilter(val) {
   document.getElementById('avis-search-form').submit();
 }
 
+function selectSentimentFilter(val) {
+  document.getElementById('avis-sentiment-hidden').value = val;
+  document.getElementById('avis-search-form').submit();
+}
+
 // ─── Live search instantané dans le tableau ────────────────────────────────────
 document.addEventListener('DOMContentLoaded', function() {
   const searchInput = document.getElementById('avis-live-search');
@@ -312,7 +360,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!emptyRow) {
           emptyRow = document.createElement('tr');
           emptyRow.id = 'avis-live-empty-row';
-          emptyRow.innerHTML = `<td colspan="6" class="text-center py-4 text-muted"><i class="fa-solid fa-comment-slash fa-2x mb-2 d-block text-secondary"></i>Aucun avis ne correspond à « <em>${q}</em> ».</td>`;
+          emptyRow.innerHTML = `<td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-comment-slash fa-2x mb-2 d-block text-secondary"></i>Aucun avis ne correspond à « <em>${q}</em> ».</td>`;
           tbody.appendChild(emptyRow);
         } else {
           emptyRow.style.display = '';

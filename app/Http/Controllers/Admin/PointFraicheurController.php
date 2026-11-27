@@ -114,12 +114,13 @@ class PointFraicheurController extends Controller
      */
     public function avisIndex(Request $request): View
     {
-        $filters = $request->only(['note', 'point_fraicheur_id', 'search']);
+        $filters = $request->only(['note', 'point_fraicheur_id', 'search', 'sentiment']);
         $perPage = (int) $request->get('per_page', 5);
         $avis    = $this->avisService->getPaginated($filters, $perPage);
         $points  = PointFraicheur::orderBy('nom')->get();
+        $sentimentStats = $this->avisService->sentimentStats();
 
-        return view('admin.points_fraicheur.avis_index', compact('avis', 'points', 'filters'));
+        return view('admin.points_fraicheur.avis_index', compact('avis', 'points', 'filters', 'sentimentStats'));
     }
 
     /**
